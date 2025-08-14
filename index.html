@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zi Calendar</title>
+<style>
+  :root{--bg:#000;--panel:#101010;--accent:#7d2cff;--text:#fff;--muted:#aaa}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,Inter,Arial}
+  header{background:var(--accent);padding:14px;text-align:center;font-weight:700}
+  .wrap{max-width:1000px;margin:20px auto;padding:0 16px}
+  .bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .bar button{background:#1a1a1a;border:1px solid #2a2a2a;color:#fff;padding:8px 12px;border-radius:10px;cursor:pointer}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+  .dow,.cell{background:#0f0f0f;border:1px solid #1f1f1f;padding:8px;border-radius:10px;min-height:90px}
+  .dow{background:#0a0a0a;text-align:center;color:var(--muted);font-weight:600}
+  .cell{cursor:pointer;display:flex;flex-direction:column}
+  .date{font-weight:700;margin-bottom:6px}
+  .tasks{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+  .editor{margin-top:16px;background:var(--panel);border:1px solid #222;padding:12px;border-radius:14px}
+  .editor input{width:100%;padding:10px;border-radius:10px;background:#0a0a0a;border:1px solid #2a2a2a;color:#fff}
+  .editor button{margin-top:8px;background:var(--accent);border:0;color:#fff;padding:10px 12px;border-radius:10px;cursor:pointer}
+  .list li{display:flex;justify-content:space-between;align-items:center;background:#0a0a0a;border:1px solid #222;padding:8px;border-radius:10px;margin:6px 0}
+  .list button{background:#1c1c1c;border:1px solid #2a2a2a;color:#fff;padding:6px 10px;border-radius:8px}
+</style>
+</head>
+<body>
+<header>Zi Calendar</header>
+<div class="wrap">
+  <div class="bar">
+    <button id="prev">◀</button>
+    <h2 id="title"></h2>
+    <button id="next">▶</button>
+  </div>
+
+  <div class="grid" id="grid">
+    <div class="dow">Sun</div><div class="dow">Mon</div><div class="dow">Tue</div>
+    <div class="dow">Wed</div><div class="dow">Thu</div><div class="dow">Fri</div><div class="dow">Sat</div>
+  </div>
+
+  <div class="editor">
+    <h3 id="editDate">Select a day</h3>
+    <input id="taskText" placeholder="Add a task and press Add">
+    <button id="addTask">Add</button>
+    <ul class="list" id="taskList"></ul>
+  </div>
+</div>
+
+<script>
+  const grid = document.getElementById('grid');
+  const title = document.getElementById('title');
+  const editDate = document.getElementById('editDate');
+  const taskText = document.getElementById('taskText');
+  const taskList = document.getElementById('taskList');
+  let year, month, selectedKey=null;
+  let store = JSON.parse(localStorage.getItem('zdx_calendar')||'{}');
+
+  function ymd(d){return d.toISOString().slice(0,10)}
+  function key(y,m,day){return `${y}-${String(m+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`}
+  function tasksFor(k){return store[k]||[]}
+  function save(){localStorage.setItem('zdx_calendar',JSON.stringify(store))}
+  function render(){
+    grid.querySelectorAll('.cell').forEach(c=>c.remove());
+    const first = new Date(year,month,1);
+    const start = first.getDay();
+    const days = new Date(year,month+1,0).getDate();
+    title.textContent = `${first.toLocaleString('default',{month:'long'})} ${year}`;
+    for(let i=0;i<start;i++){ const filler=document.createElement('div'); filler.className='cell'; filler.style.opacity='.2'; grid.appendChild(filler); }
+    for(let d=1; d<=days; d++){
+      const cell=document.createElement('div'); cell.className='cell';
+      const k=key(year,month,d);
+      const date=document.createElement('div'); date.className='date'; date.textContent=d;
+      const tasks=document.createElement('div'); tasks.className='tasks';
+      tasksFor(k).slice(0,3).forEach(t=>{const s=document.createElement('span'); s.textContent='• '+t; tasks.appendChild(s);});
+      if(tasksFor(k).length>3){const s=document.createElement('span'); s.textContent=`+${tasksFor(k).length-3} more`; tasks.appendChild(s);}
+      cell.append(date,tasks); cell.onclick=()=>select(k);
+      grid.appendChild(cell);
+    }
+  }
+  function select(k){
+    selectedKey=k;
+    editDate.textContent = `Editing: ${k}`;
+    drawTaskList();
+    taskText.focus();
+  }
+  function drawTaskList(){
+    taskList.innerHTML='';
+    (tasksFor(selectedKey)).forEach((t,i)=>{
+      const li=document.createElement('li');
+      li.innerHTML=`<span>${t}</span><button data-i="${i}">Delete</button>`;
+      taskList.appendChild(li);
+    });
+  }
+  document.getElementById('addTask').onclick=()=>{
+    if(!selectedKey) return alert('Pick a date on the calendar');
+    const v=taskText.value.trim(); if(!v) return;
+    store[selectedKey]=tasksFor(selectedKey); store[selectedKey].push(v); save();
+    taskText.value=''; drawTaskList(); render();
+  };
+  taskList.onclick=(e)=>{
+    if(e.target.tagName!=='BUTTON') return;
+    const i=+e.target.dataset.i; store[selectedKey].splice(i,1); if(!store[selectedKey].length) delete store[selectedKey];
+    save(); drawTaskList(); render();
+  };
+
+  const now=new Date(); year=now.getFullYear(); month=now.getMonth(); render();
+  document.getElementById('prev').onclick=()=>{month--; if(month<0){month=11;year--} render()};
+  document.getElementById('next').onclick=()=>{month++; if(month>11){month=0;year++} render()};
+</script>
+</body></html>
